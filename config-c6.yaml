@@ -175,7 +175,7 @@ select:
     icon: mdi:thermometer
     entity_category: config
     options: ["NTC", "AHT"]
-    initial_option: "NTC"
+    initial_option: "AHT"
     restore_value: true
     optimistic: true
     on_value:
