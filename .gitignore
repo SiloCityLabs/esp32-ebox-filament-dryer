@@ -5,3 +5,5 @@
 /.esphome/
 /secrets.yaml
 firmware.bin
+firmware-c6.bin
+checklist.odt

@@ -1,0 +1,51 @@
+name: ESPHome Stable Compatibility
+
+on:
+  schedule:
+    # Weekly on Thursday at 11:00 UTC (6 AM EST / 7 AM EDT)
+    - cron: '0 11 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-compile:
+    name: ESPHome Stable - eBox Lite (${{ matrix.board }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: ESP32-C3
+            config: config.yaml
+          - board: ESP32-C6
+            config: config-c6.yaml
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Pull latest ESPHome Stable
+        run: docker pull ghcr.io/esphome/esphome:stable
+
+      - name: Show ESPHome version
+        run: |
+          docker run --rm ghcr.io/esphome/esphome:stable version
+
+      - name: Validate configuration
+        run: |
+          docker run --rm \
+            -v "$PWD:/config" \
+            -w /config \
+            ghcr.io/esphome/esphome:stable \
+            config ${{ matrix.config }}
+
+      - name: Compile firmware
+        run: |
+          docker run --rm \
+            -v "$PWD:/config" \
+            -w /config \
+            ghcr.io/esphome/esphome:stable \
+            compile ${{ matrix.config }}

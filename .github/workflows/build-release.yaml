@@ -1,0 +1,77 @@
+name: Build and Release ESPHome Firmware
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch: # Allows manual triggering for releases
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python and dependencies
+        run: make setup
+
+      - name: Build C3 firmware
+        run: make build
+
+      - name: Build C6 firmware
+        run: make build-c6
+
+      - name: Create output directory and move firmware
+        run: mkdir -p firmwares && mv firmware.bin firmware-c6.bin firmwares/
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-binaries
+          path: firmwares/
+          retention-days: 7  # Keeps artifacts for debugging/testing
+
+  release:
+    if: github.event_name == 'workflow_dispatch' # Only run manually
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-binaries
+          path: firmwares/
+
+      - name: Extract version from configs
+        id: get_version
+        run: |
+          VERSION=$(grep -oP '^\s+version: "\K[0-9]+\.[0-9]+\.[0-9]+' config.yaml)
+          VERSION_C6=$(grep -oP '^\s+version: "\K[0-9]+\.[0-9]+\.[0-9]+' config-c6.yaml)
+          echo "Firmware version: C3 $VERSION, C6 $VERSION_C6"
+          if [ "$VERSION" != "$VERSION_C6" ]; then
+            echo "::error::config.yaml and config-c6.yaml versions do not match"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Verify downloaded files
+        run: ls -lh firmwares/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: firmwares/*
+          tag_name: v${{ steps.get_version.outputs.version }}
+          name: Firmware v${{ steps.get_version.outputs.version }}
+          draft: true
+          prerelease: false
